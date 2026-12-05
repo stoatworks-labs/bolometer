@@ -71,15 +71,15 @@ an effect its clip premultiplied, and v0.1.0 took the alpha off twice, so grey 0
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/bolometer/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.1](https://github.com/stoatworks-labs/bolometer/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`bolometer-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/bolometer/releases/download/v0.1.0/bolometer-0.1.0-macos-universal.dmg) | 228 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`bolometer-macos-universal.zip`](https://github.com/stoatworks-labs/bolometer/releases/latest/download/bolometer-macos-universal.zip) | 188 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`bolometer-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/bolometer/releases/download/v0.1.1/bolometer-0.1.1-macos-universal.dmg) | 274 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`bolometer-macos-universal.zip`](https://github.com/stoatworks-labs/bolometer/releases/latest/download/bolometer-macos-universal.zip) | 226 KB |
 
 </details>
 
@@ -88,8 +88,8 @@ an effect its clip premultiplied, and v0.1.0 took the alpha off twice, so grey 0
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`bolometer-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/bolometer/releases/download/v0.1.0/bolometer-0.1.0-windows-x86_64-setup.exe) | 249 KB |
-| x64 · .zip archive | [`bolometer-windows-x86_64.zip`](https://github.com/stoatworks-labs/bolometer/releases/latest/download/bolometer-windows-x86_64.zip) | 119 KB |
+| x64 · .exe installer | [`bolometer-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/bolometer/releases/download/v0.1.1/bolometer-0.1.1-windows-x86_64-setup.exe) | 273 KB |
+| x64 · .zip archive | [`bolometer-windows-x86_64.zip`](https://github.com/stoatworks-labs/bolometer/releases/latest/download/bolometer-windows-x86_64.zip) | 146 KB |
 
 </details>
 
