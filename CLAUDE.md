@@ -64,8 +64,8 @@ the composite or the resize.
     overshoot sums against the kernel's), `--narcissus` (the profile against a chord sum),
     `--drift` (linear in age, half in the columns, reset with a new pattern, capped),
     `--palette`, `--alpha`.
-  - **The host's habits** (v0.1.1): `--diag` (the process's first constructor under 1 ms and
-    no disk; InitGL makes the log folder through a path with a quote in it). **It must run in a
+  - **The host's habits** (v0.1.1): `--diag` (the process's first constructor under 1 ms and,
+    outside Resolume, no disk; InitGL makes the log folder through a path with a quote in it). **It must run in a
     process of its own**, before anything else constructs the plugin or opens the log; verify.sh
     and `--all` arrange that. `--redraw` (every frame drawn three times at one SetTime = drawn
     once, byte for byte, host seconds and ms at 4.99e8).
