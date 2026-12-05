@@ -159,7 +159,7 @@ PORTED_FROM = [
     ("source/Camera.h", None, "9d6172a42c97a612ef35c874f711b6a4042bab23ef3585054abb28db0be1d422"),
     ("source/Camera.cpp", None, "2c4c0c8168746073f4a30abff7cdf33c48402e8820946681b7633562b57b0189"),
     ("source/Palettes.cpp", "void Build( unsigned char out[ kPalettes ][ kEntries ][ 4 ] )", "f2fbf320237f09fd7f70bdeafb7d663fd8ecca663bef2e67ef6755446eda4be5"),
-    ("source/Bolometer.cpp", "BolometerPlugin::BolometerPlugin()", "e16f5fed22b42632736aceaba6155b4a0e38c988df59ea0b9ca121bfb26f253b"),
+    ("source/Bolometer.cpp", "BolometerPlugin::BolometerPlugin()", "be4f7e79cce5345db3393cd3c92c82c78017188f624a076db44b910005ec8fbb"),
     ("source/Bolometer.cpp", "CameraSettings BolometerPlugin::Settings() const", "293351095136ab639b853a430f4ba5561017165b805aa432c7f994e8c383388b"),
     ("source/Bolometer.cpp", "void BolometerPlugin::draw( PassBuffer& target )", "ef7bdb4abd28c9967d59551e57a0976842a20dae447aca069afc2ba003bbf87a"),
     ("source/Bolometer.cpp", "void BolometerPlugin::resample( PassBuffer& from, PassBuffer& to )", "a315ec9941e472e15b848dc7742afd1fb859194dc8ada9a1ac531c004eacebe7"),
@@ -171,7 +171,7 @@ PORTED_FROM = [
     # bmtest does): the page says so, and a change here may change what it says.
     ("source/Bolometer.cpp", "void BolometerPlugin::UpdateClock()", "068396f0efb5084127e1182ab21c2e7324e45035e649b172f60a7bddea2b8172"),
     ("source/Bolometer.cpp", "FFResult BolometerPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )", "613aba3267268d3f30c71c928a0648c0a5f6cd9eab17ef6e73884247b102a137"),
-    ("source/Bolometer.cpp", "FFResult BolometerPlugin::InitGL( const FFGLViewportStruct* vp )", "bd7d4c4acbcc747cb9338f47127536d32a3ba8616e68e3c04b6968fc71081d9d"),
+    ("source/Bolometer.cpp", "FFResult BolometerPlugin::InitGL( const FFGLViewportStruct* vp )", "5e75956429c93810255d4d572e9d7d8d7e00c54ce0e52cc1ee9ae5a8e7c4d93e"),
     ("source/Bolometer.cpp", "FFResult BolometerPlugin::SetFloatParameter( unsigned int index, float value )", "af2a389e1657c451d1d91311c922c9268971e8258331b1914e94d12d7120f932"),
 ]
 

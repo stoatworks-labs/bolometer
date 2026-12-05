@@ -1,0 +1,114 @@
+{
+  "SW Bolometer": {
+    "uid": "BO01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Frame Rate",
+        "type": "choice",
+        "options": [
+          "9 Hz",
+          "30 Hz",
+          "60 Hz"
+        ],
+        "default": "9 Hz",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Shutter Interval",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4376181364059448
+      },
+      {
+        "name": "Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.10000000149011612
+      },
+      {
+        "name": "Narcissus",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.05000000074505806
+      },
+      {
+        "name": "Span",
+        "type": "choice",
+        "options": [
+          "Auto",
+          "Manual"
+        ],
+        "default": "Auto",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Plateau",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6602060198783875
+      },
+      {
+        "name": "Level",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Width",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.9554699063301086
+      },
+      {
+        "name": "Palette",
+        "type": "choice",
+        "options": [
+          "White Hot",
+          "Black Hot",
+          "Ironbow",
+          "Rainbow"
+        ],
+        "default": "Ironbow",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 2.0
+      },
+      {
+        "name": "Halo",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3333333432674408
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

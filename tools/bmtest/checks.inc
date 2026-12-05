@@ -14,10 +14,18 @@ constexpr double kShutterC   = 27.5;        // degC: the spec's shutter
 constexpr double kFfcSeconds = 23.0 / 26.0; // the spec's FFC
 constexpr double kOpenAfter  = 20.0 / 26.0; // the shutter opens 3/26 s before the FFC ends
 
-/// The spec's temperature: 15 + 25 x Rec. 709 luma x alpha.
+/// The spec's temperature: 15 + 25 x Rec. 709 luma x alpha, of a STRAIGHT
+/// colour and its alpha.
 double tempOf( double r, double g, double b, double a = 1.0 )
 {
 	return 15.0 + 25.0 * ( 0.2126 * r + 0.7152 * g + 0.0722 * b ) * a;
+}
+/// The same of a PREMULTIPLIED pixel, which is what an effect is handed in
+/// Resolume: its colour already carries the alpha, and a pixel with none is
+/// cold whatever colour it holds.
+double tempOfPremultiplied( const float* p )
+{
+	return p[ 3 ] > 0.0f ? tempOf( p[ 0 ], p[ 1 ], p[ 2 ] ) : 15.0;
 }
 double greyFor( double T )
 {
@@ -212,7 +220,7 @@ long long frozenCount( long long f )
 //===========================================================================
 int runThermal( const Perturb& perturb )
 {
-	std::printf( "\n=== thermal: the bolometers settle at T = 15 + 25 x luma x alpha, and follow a step with tau = 12 ms whatever the host's frame rate (24, 30, 60, "
+	std::printf( "\n=== thermal: the bolometers settle at T = 15 + 25 x luma x alpha of the premultiplied clip, and follow a step with tau = 12 ms whatever the host's frame rate (24, 30, 60, "
 	             "144 fps)\n" );
 	for( const Raster& raster : kRasters )
 	{
@@ -220,7 +228,10 @@ int runThermal( const Perturb& perturb )
 		//The mapping: four patches, measured in the settled state.
 		{
 			Floats card( static_cast< size_t >( w ) * h * 4 );
-			const float patch[ 4 ][ 4 ] = { { 0.8f, 0.8f, 0.8f, 1.0f }, { 1.0f, 0.0f, 0.0f, 1.0f }, { 0.8f, 0.8f, 0.8f, 0.5f }, { 0.3f, 0.9f, 0.6f, 0.0f } };
+			//Premultiplied, as Resolume hands an effect its clip: grey 0.8 at
+			//alpha 0.5 is ( 0.4, 0.4, 0.4, 0.5 ). The last patch is a colour
+			//left under alpha 0, as a decoder may leave one.
+			const float patch[ 4 ][ 4 ] = { { 0.8f, 0.8f, 0.8f, 1.0f }, { 1.0f, 0.0f, 0.0f, 1.0f }, { 0.4f, 0.4f, 0.4f, 0.5f }, { 0.3f, 0.9f, 0.6f, 0.0f } };
 			for( int y = 0; y < h; ++y )
 				for( int x = 0; x < w; ++x )
 					std::memcpy( &card[ ( static_cast< size_t >( y ) * w + x ) * 4 ], patch[ x * 4 / w ], 4 * sizeof( float ) );
@@ -234,12 +245,12 @@ int runThermal( const Perturb& perturb )
 				for( int x = 0; x < w; ++x )
 				{
 					const float* p    = patch[ x * 4 / w ];
-					const double want = tempOf( p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] );
+					const double want = tempOfPremultiplied( p );
 					const double got  = T[ static_cast< size_t >( y ) * w + x ];
 					worst             = std::max( worst, std::fabs( got - want ) );
 					seen[ x * 4 / w ] = got;
 				}
-			Check( worst <= 1e-4, fmt( "%4dx%-4d grey 0.8, red, grey 0.8 at alpha 0.5, a colour at alpha 0: %.5f %.5f %.5f %.5f degC (want 35, 20.315, 25, 15); "
+			Check( worst <= 1e-4, fmt( "%4dx%-4d grey 0.8, red, grey 0.8 at alpha 0.5 (premultiplied 0.4), a colour at alpha 0: %.5f %.5f %.5f %.5f degC (want 35, 20.315, 25, 15); "
 			                           "worst pixel %.2e K off (tolerance 1e-4 K: float32 at 35 degC resolves 3.8e-6 K)",
 			                           w, h, seen[ 0 ], seen[ 1 ], seen[ 2 ], seen[ 3 ], worst ) );
 		}
@@ -949,15 +960,23 @@ int runPalette( const Perturb& perturb )
 //===========================================================================
 int runAlpha( const Perturb& perturb )
 {
-	std::printf( "\n=== alpha: the camera's picture is opaque -- alpha = a + ( 1 - a ) Mix, colour ( clip x a ( 1 - Mix ) + camera x Mix ) / alpha; a transparent "
-	             "pixel is cold (15 degC) to the camera; Mix 0 hands the clip through\n" );
+	std::printf( "\n=== alpha: premultiplied in and out, the camera's picture opaque -- alpha = a + ( 1 - a ) Mix, colour clip x ( 1 - Mix ) + camera x Mix; a "
+	             "transparent pixel is cold (15 degC) to the camera; Mix 0 hands the clip through\n" );
 	for( const Raster& raster : kRasters )
 	{
 		const int w = raster.w, h = raster.h;
 		Floats card = buildCard( w, h );
+		//Transparent on the left (the card's colour left under alpha 0, as a
+		//decoder may), and a ramp of alpha on the right, premultiplied.
 		for( int y = 0; y < h; ++y )
 			for( int x = 0; x < w; ++x )
-				card[ ( static_cast< size_t >( y ) * w + x ) * 4 + 3 ] = x < w / 2 ? 0.0f : std::round( 255.0f * ( 2.0f * x / w - 1.0f ) ) / 255.0f;
+			{
+				float* p = &card[ ( static_cast< size_t >( y ) * w + x ) * 4 ];
+				p[ 3 ]   = x < w / 2 ? 0.0f : std::round( 255.0f * ( 2.0f * x / w - 1.0f ) ) / 255.0f;
+				if( x >= w / 2 )
+					for( int c = 0; c < 3; ++c )
+						p[ c ] *= p[ 3 ];
+			}
 		Rig rig;
 		if( !startRig( rig, w, h, perturb, &card ) )
 			return 1;
@@ -976,7 +995,7 @@ int runAlpha( const Perturb& perturb )
 				alphaWorst[ k ]    = std::max( alphaWorst[ k ], std::fabs( out[ 4 * p + 3 ] - alpha ) );
 				for( int c = 0; c < 3; ++c )
 				{
-					const double want = ( card[ 4 * p + c ] * a * ( 1.0 - mixes[ k ] ) + cam[ 4 * p + c ] * mixes[ k ] ) / alpha;
+					const double want = card[ 4 * p + c ] * ( 1.0 - mixes[ k ] ) + cam[ 4 * p + c ] * mixes[ k ];
 					colourWorst[ k ]  = std::max( colourWorst[ k ], std::fabs( out[ 4 * p + c ] - want ) );
 				}
 			}
@@ -991,7 +1010,7 @@ int runAlpha( const Perturb& perturb )
 			return 1;
 		const size_t through = differing( rig.Output(), card );
 		Check( alphaWorst[ 0 ] <= 1e-5 && alphaWorst[ 1 ] <= 1e-5 && colourWorst[ 0 ] <= 1e-5 && colourWorst[ 1 ] <= 1e-5 && cold <= 1e-5 && through == 0,
-		       fmt( "%4dx%-4d a clip transparent on the left and ramped on the right: alpha within %.1e at Mix 1, %.1e at Mix 0.5; colour within %.1e, %.1e "
+		       fmt( "%4dx%-4d a clip transparent on the left and ramped (premultiplied) on the right: alpha within %.1e at Mix 1, %.1e at Mix 0.5; colour within %.1e, %.1e "
 		            "(tolerance 1e-5: float32); the transparent half reads %.1e K from 15 degC (tolerance 1e-5); Mix 0: %zu values differ from the clip (bit-exact)",
 		            w, h, alphaWorst[ 0 ], alphaWorst[ 1 ], colourWorst[ 0 ], colourWorst[ 1 ], cold, through ) );
 	}
@@ -1083,9 +1102,151 @@ int runResize( const Perturb& perturb )
 //===========================================================================
 // --glstate
 //===========================================================================
+/// A host's own GL state: everything a plugin must hand back as it found it,
+/// none of it at GL's defaults, so a plugin that "resets" instead of
+/// restoring is caught.
+struct HostState
+{
+	GLuint vao = 0, buffer = 0, program = 0, readFBO = 0, readTexture = 0, renderbuffer = 0;
+	GLuint textures[ 4 ] = {};
+	GLuint drawFBO       = 0;
+	int w = 0, h = 0;
+
+	bool Make( GLuint outputFBO, int width, int height )
+	{
+		drawFBO = outputFBO;
+		w       = width;
+		h       = height;
+		glGenVertexArrays( 1, &vao );
+		glGenBuffers( 1, &buffer );
+		glGenRenderbuffers( 1, &renderbuffer );
+		for( GLuint& t : textures )
+			t = makeTexture( 4, 4, nullptr );
+		readTexture = makeTexture( 4, 4, nullptr );
+		glGenFramebuffers( 1, &readFBO );
+		glBindFramebuffer( GL_FRAMEBUFFER, readFBO );
+		glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, readTexture, 0 );
+		glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		const char* vs = "#version 410 core\nvoid main() { gl_Position = vec4( 0.0, 0.0, 0.0, 1.0 ); }\n";
+		const char* fs = "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n";
+		const GLuint v = glCreateShader( GL_VERTEX_SHADER ), f = glCreateShader( GL_FRAGMENT_SHADER );
+		glShaderSource( v, 1, &vs, nullptr );
+		glShaderSource( f, 1, &fs, nullptr );
+		glCompileShader( v );
+		glCompileShader( f );
+		program = glCreateProgram();
+		glAttachShader( program, v );
+		glAttachShader( program, f );
+		glLinkProgram( program );
+		glDeleteShader( v );
+		glDeleteShader( f );
+		GLint linked = 0;
+		glGetProgramiv( program, GL_LINK_STATUS, &linked );
+		return linked != 0 && glGetError() == GL_NO_ERROR;
+	}
+
+	void Apply() const
+	{
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, drawFBO );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, readFBO );
+		glViewport( 3, 5, w - 7, h - 9 );
+		glEnable( GL_BLEND );
+		glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ZERO );
+		glClearColor( 0.1f, 0.2f, 0.3f, 0.4f );
+		glBindVertexArray( vao );
+		glBindBuffer( GL_ARRAY_BUFFER, buffer );
+		glBindRenderbuffer( GL_RENDERBUFFER, renderbuffer );
+		for( int unit = 0; unit < 4; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glBindTexture( GL_TEXTURE_2D, textures[ unit ] );
+		}
+		glActiveTexture( GL_TEXTURE3 );
+		glUseProgram( program );
+		glPixelStorei( GL_PACK_ALIGNMENT, 2 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 8 );
+	}
+
+	/// What did not come back, by name; empty if everything did.
+	std::string Wrong() const
+	{
+		std::string out;
+		auto note = [ & ]( bool bad, const char* what ) {
+			if( bad )
+				out += std::string( out.empty() ? "" : ", " ) + what;
+		};
+		GLint vp[ 4 ], src = 0, dst = 0, srcA = 0, dstA = 0, va = 0, ab = 0, at = 0, prog = 0, df = 0, rf = 0, rb = 0, pack = 0, unpack = 0;
+		GLfloat cc[ 4 ];
+		glGetIntegerv( GL_VIEWPORT, vp );
+		glGetIntegerv( GL_BLEND_SRC_RGB, &src );
+		glGetIntegerv( GL_BLEND_DST_RGB, &dst );
+		glGetIntegerv( GL_BLEND_SRC_ALPHA, &srcA );
+		glGetIntegerv( GL_BLEND_DST_ALPHA, &dstA );
+		glGetFloatv( GL_COLOR_CLEAR_VALUE, cc );
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &va );
+		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &ab );
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &at );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &prog );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &df );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &rf );
+		glGetIntegerv( GL_RENDERBUFFER_BINDING, &rb );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &pack );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
+		note( vp[ 0 ] != 3 || vp[ 1 ] != 5 || vp[ 2 ] != w - 7 || vp[ 3 ] != h - 9, "viewport" );
+		note( !glIsEnabled( GL_BLEND ) || src != GL_SRC_ALPHA || dst != GL_ONE || srcA != GL_ONE || dstA != GL_ZERO, "blend" );
+		note( cc[ 0 ] != 0.1f || cc[ 1 ] != 0.2f || cc[ 2 ] != 0.3f || cc[ 3 ] != 0.4f, "clear colour" );
+		note( va != static_cast< GLint >( vao ), "vertex array" );
+		note( ab != static_cast< GLint >( buffer ), "array buffer" );
+		note( at != GL_TEXTURE3, "active unit" );
+		note( prog != static_cast< GLint >( program ), "program" );
+		note( df != static_cast< GLint >( drawFBO ), "draw framebuffer" );
+		note( rf != static_cast< GLint >( readFBO ), "read framebuffer" );
+		note( rb != static_cast< GLint >( renderbuffer ), "renderbuffer" );
+		note( pack != 2, "pack alignment" );
+		note( unpack != 8, "unpack alignment" );
+		note( glIsEnabled( GL_PROGRAM_POINT_SIZE ) || glIsEnabled( GL_DEPTH_TEST ) || glIsEnabled( GL_SCISSOR_TEST ) || glIsEnabled( GL_CULL_FACE ),
+		      "a capability left on" );
+		for( int unit = 0; unit < 4; ++unit )
+		{
+			GLint bound = 0;
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
+			static const char* names[ 4 ] = { "texture on unit 0", "texture on unit 1", "texture on unit 2", "texture on unit 3" };
+			note( bound != static_cast< GLint >( textures[ unit ] ), names[ unit ] );
+		}
+		glActiveTexture( static_cast< GLenum >( at ) );
+		note( glGetError() != GL_NO_ERROR, "a GL error" );
+		return out;
+	}
+
+	void Release()
+	{
+		glBindVertexArray( 0 );
+		glBindBuffer( GL_ARRAY_BUFFER, 0 );
+		glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		glUseProgram( 0 );
+		glDisable( GL_BLEND );
+		for( int unit = 3; unit >= 0; --unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+		}
+		glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+		glDeleteVertexArrays( 1, &vao );
+		glDeleteBuffers( 1, &buffer );
+		glDeleteRenderbuffers( 1, &renderbuffer );
+		glDeleteTextures( 4, textures );
+		glDeleteTextures( 1, &readTexture );
+		glDeleteFramebuffers( 1, &readFBO );
+		glDeleteProgram( program );
+	}
+};
+
 int runGLState( const Perturb& perturb )
 {
-	std::printf( "\n=== glstate: the host's GL state comes back as it was handed over\n" );
+	std::printf( "\n=== glstate: the host's GL state comes back as it was handed over, from InitGL, ProcessOpenGL and DeInitGL\n" );
 	for( const Raster& raster : kRasters )
 	{
 		Rig rig;
@@ -1097,50 +1258,169 @@ int runGLState( const Perturb& perturb )
 		rig.Set( PT_DRIFT, ParamFromDrift( 0.3 ) );
 		rig.Set( PT_NARCISSUS, ParamFromNarcissus( 0.3 ) );
 		rig.Set( PT_MIX, 0.6f );
-		GLuint vao = 0, buffer = 0;
-		glGenVertexArrays( 1, &vao );
-		glGenBuffers( 1, &buffer );
-		int wrong = 0;
-		for( int frame = 0; frame < 3; ++frame )
+		HostState host;
+		if( !host.Make( rig.outputFBO, raster.w, raster.h ) )
 		{
-			glBindFramebuffer( GL_FRAMEBUFFER, rig.outputFBO );
-			glViewport( 3, 5, raster.w - 7, raster.h - 9 );
-			glEnable( GL_BLEND );
-			glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ZERO );
-			glClearColor( 0.1f, 0.2f, 0.3f, 0.4f );
-			glBindVertexArray( vao );
-			glBindBuffer( GL_ARRAY_BUFFER, buffer );
-			glActiveTexture( GL_TEXTURE3 );
-			rig.plugin.SetTime( rig.Seconds( frame ) );
-			rig.Set( PT_SHUTTER, frame == 1 ? 1.0f : 0.0f );
-			if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
-				return 1;
-			GLint vp[ 4 ], src = 0, dst = 0, srcA = 0, dstA = 0, va = 0, ab = 0, at = 0;
-			GLfloat cc[ 4 ];
-			glGetIntegerv( GL_VIEWPORT, vp );
-			glGetIntegerv( GL_BLEND_SRC_RGB, &src );
-			glGetIntegerv( GL_BLEND_DST_RGB, &dst );
-			glGetIntegerv( GL_BLEND_SRC_ALPHA, &srcA );
-			glGetIntegerv( GL_BLEND_DST_ALPHA, &dstA );
-			glGetFloatv( GL_COLOR_CLEAR_VALUE, cc );
-			glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &va );
-			glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &ab );
-			glGetIntegerv( GL_ACTIVE_TEXTURE, &at );
-			wrong += vp[ 0 ] != 3 || vp[ 1 ] != 5 || vp[ 2 ] != raster.w - 7 || vp[ 3 ] != raster.h - 9;
-			wrong += !glIsEnabled( GL_BLEND ) || src != GL_SRC_ALPHA || dst != GL_ONE || srcA != GL_ONE || dstA != GL_ZERO;
-			wrong += cc[ 0 ] != 0.1f || cc[ 1 ] != 0.2f || cc[ 2 ] != 0.3f || cc[ 3 ] != 0.4f;
-			wrong += va != static_cast< GLint >( vao ) || ab != static_cast< GLint >( buffer ) || at != GL_TEXTURE3;
-			wrong += glIsEnabled( GL_PROGRAM_POINT_SIZE ) ? 1 : 0;
-			wrong += glGetError() != GL_NO_ERROR;
+			std::fprintf( stderr, "could not build the host's state\n" );
+			return 1;
 		}
-		glBindVertexArray( 0 );
-		glDisable( GL_BLEND );
-		glActiveTexture( GL_TEXTURE0 );
-		glDeleteVertexArrays( 1, &vao );
-		glDeleteBuffers( 1, &buffer );
-		Check( wrong == 0, fmt( "%4dx%-4d three frames (one a Shutter press, every pass running) with a host viewport, blend, clear colour, vertex array, buffer and "
-		                        "texture unit of its own: %d things not put back, GL errors included",
-		                        raster.w, raster.h, wrong ) );
+		std::string wrong;
+		auto record = [ & ]( const char* when ) {
+			const std::string w = host.Wrong();
+			if( !w.empty() )
+				wrong += std::string( wrong.empty() ? "" : "; " ) + when + ": " + w;
+		};
+		auto frame = [ & ]( int n, const char* when ) {
+			host.Apply();
+			rig.plugin.SetTime( rig.Seconds( n ) );
+			rig.Set( PT_SHUTTER, n == 1 ? 1.0f : 0.0f );
+			if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
+				return false;
+			record( when );
+			return true;
+		};
+		//Three frames (one a Shutter press, every pass running; the first
+		//allocates the buffers), then the plugin torn down and built again
+		//under the host's state, and a frame after that.
+		if( !frame( 0, "frame 0" ) || !frame( 1, "frame 1" ) || !frame( 2, "frame 2" ) )
+			return 1;
+		host.Apply();
+		rig.plugin.DeInitGL();
+		record( "DeInitGL" );
+		host.Apply();
+		FFGLViewportStruct viewport = {};
+		viewport.width              = static_cast< FFUInt32 >( raster.w );
+		viewport.height             = static_cast< FFUInt32 >( raster.h );
+		if( rig.plugin.InitGL( &viewport ) != FF_SUCCESS )
+			return 1;
+		record( "InitGL" );
+		if( !frame( 3, "frame 3 after InitGL" ) )
+			return 1;
+		host.Release();
+		Check( wrong.empty(), fmt( "%4dx%-4d three frames (one a Shutter press, every pass running), DeInitGL, InitGL and a frame more, each under a host's own "
+		                           "viewport, blend, clear colour, vertex array, array buffer, renderbuffer, program, draw and read framebuffers, textures on "
+		                           "units 0-3, active unit 3 and pack/unpack alignments 2/8: %s",
+		                           raster.w, raster.h, wrong.empty() ? "everything put back" : ( "NOT put back: " + wrong ).c_str() ) );
+	}
+	return Verdict();
+}
+
+//===========================================================================
+// --diag: the constructor is quick and touches no disk; InitGL makes the log
+// folder with mkdir(2), whatever its path holds.
+//===========================================================================
+int runDiag( const Perturb& perturb )
+{
+	std::printf( "\n=== diag: the first constructor takes microseconds and touches no disk; InitGL makes the log folder, a quote in its path and all\n" );
+	if( !diag::logPath().empty() )
+	{
+		Check( false, "the log was opened earlier in this process: run --diag in a process of its own (verify.sh does)" );
+		return Verdict();
+	}
+	const char* tmp = std::getenv( "TMPDIR" );
+	std::string base = std::string( tmp && *tmp ? tmp : "/tmp/" ) + "/bmtest-diag.XXXXXX";
+	std::vector< char > templ( base.begin(), base.end() );
+	templ.push_back( '\0' );
+	if( mkdtemp( templ.data() ) == nullptr )
+	{
+		std::fprintf( stderr, "mkdtemp failed\n" );
+		return 1;
+	}
+	const std::string root = templ.data();
+	//A quote in the path, as in a $HOME with an apostrophe, and two levels
+	//that do not exist yet.
+	const std::string dir = root + "/it's a \"log\"/two levels";
+	setenv( "BOLOMETER_LOG_DIR", dir.c_str(), 1 );
+
+	struct stat st {};
+	const auto start   = std::chrono::steady_clock::now();
+	auto* first        = new BolometerPlugin();
+	const double micro = std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now() - start ).count();
+	const bool touched = stat( ( root + "/it's a \"log\"" ).c_str(), &st ) == 0;
+	delete first;
+	Check( micro < 1000.0 && !touched, fmt( "the first constructor in the process: %.1f us (budget 1000 us); the log folder %s by it", micro,
+	                                        touched ? "WAS made" : "was not touched" ) );
+
+	bool logged = false;
+	{
+		Rig rig;
+		if( !startRig( rig, 64, 36, perturb ) )
+			return 1;
+		std::ifstream log( diag::logPath() );
+		std::string line;
+		while( std::getline( log, line ) )
+			logged = logged || line.find( "initialised" ) != std::string::npos;
+	}
+	const bool made = stat( dir.c_str(), &st ) == 0 && S_ISDIR( st.st_mode );
+	Check( made && logged, fmt( "InitGL with BOLOMETER_LOG_DIR '%s': the folder %s, the log %s 'initialised'", dir.c_str(), made ? "made" : "NOT made",
+	                            logged ? "says" : "does NOT say" ) );
+	std::error_code ignored;
+	std::filesystem::remove_all( root, ignored );
+	unsetenv( "BOLOMETER_LOG_DIR" );
+	return Verdict();
+}
+
+//===========================================================================
+// --redraw: Resolume draws every instant two or more times (preview, output,
+// thumbnails) at the same host time. A repeat must change nothing: drawn
+// once or three times, every frame is the same, byte for byte.
+//===========================================================================
+int runRepeat( const Perturb& perturb )
+{
+	std::printf( "\n=== redraw: every frame drawn three times at the same host time gives the picture drawn once, byte for byte -- the 9 Hz readout, an "
+	             "FFC on the interval and one on a press, drift, narcissus, a Frame Rate change; host seconds and milliseconds at 4.99e8 ms\n" );
+	for( const Raster& raster : kRasters )
+	{
+		const int w = raster.w, h = raster.h;
+		for( const bool millis : { false, true } )
+		{
+			Rig once, thrice;
+			Rig* rigs[ 2 ] = { &once, &thrice };
+			for( int r = 0; r < 2; ++r )
+			{
+				Rig& rig = *rigs[ r ];
+				if( !startRig( rig, w, h, perturb ) )
+					return 1;
+				defaults( rig );
+				rig.Set( PT_SHUTTER_INTERVAL, ParamFromShutterInterval( 5.0 ) );
+				rig.Set( PT_DRIFT, ParamFromDrift( 1.0 ) );
+				rig.Set( PT_NARCISSUS, ParamFromNarcissus( 0.5 ) );
+				rig.repeats = r == 0 ? 1 : 3;
+				if( millis )
+				{
+					rig.timeOffset = 4.99e8;
+					rig.timeScale  = 1000.0;
+					rig.plugin.SetClockScaleForTest( 0.001 );
+				}
+			}
+			const int frames = 9 * 60;
+			int differ = 0, firstDiffer = -1, readouts = 0, ffcs = 0;
+			for( int n = 0; n < frames; ++n )
+			{
+				Bytes out[ 2 ];
+				for( int r = 0; r < 2; ++r )
+				{
+					Rig& rig = *rigs[ r ];
+					rig.Upload( buildCard( w, h, rig.Seconds( n ) ) );
+					if( n == 300 )
+						rig.Set( PT_FRAME_RATE, static_cast< int >( FrameRate::Hz30 ) );
+					rig.Set( PT_SHUTTER, n == 100 ? 1.0f : 0.0f );
+					if( !rig.Render( 1 ) )
+						return 1;
+					out[ r ] = rig.OutputBytes();
+				}
+				readouts += once.plugin.LastFrame().readout ? 1 : 0;
+				ffcs = once.plugin.LastFrame().ffcsCompleted;
+				if( out[ 0 ] != out[ 1 ] )
+				{
+					++differ;
+					if( firstDiffer < 0 )
+						firstDiffer = n;
+				}
+			}
+			Check( differ == 0 && ffcs >= 2, fmt( "%4dx%-4d host %s: %d frames, %d readouts, %d FFCs; frames that differ drawn three times: %d (first at frame %d)", w, h,
+			                                      millis ? "milliseconds at 4.99e8" : "seconds", frames, readouts, ffcs, differ, firstDiffer ) );
+		}
 	}
 	return Verdict();
 }
@@ -1302,6 +1582,10 @@ const std::vector< CheckEntry >& checks()
 	static const std::vector< CheckEntry > list = {
 		{ "camera", runCamera, true },
 		{ "instants", runInstants, true },
+		//First of the GL checks: the log opens once a process, at the first
+		//InitGL, and --diag needs to be that one (--all runs them in order).
+		{ "diag", runDiag, false },
+		{ "redraw", runRepeat, false },
 		{ "thermal", runThermal, false },
 		{ "clock", runClock, false },
 		{ "shutter", runShutter, false },
@@ -1379,6 +1663,9 @@ int runNegative( bool offlineOnly = false )
 	add( "palette", runPalette, "the table reversed", []( Perturb& p ) { p.plugin.paletteModel = 2; } );
 	add( "alpha", runAlpha, "the clip's alpha handed through", []( Perturb& p ) { p.plugin.alphaPassThrough = true; } );
 	add( "alpha", runAlpha, "a transparent pixel keeps its colour's temperature", []( Perturb& p ) { p.plugin.lumaIgnoresAlpha = true; } );
+	add( "redraw", runRepeat, "a sensor frame every round( 60 / f ) host frames (a frame counted per call)", []( Perturb& p ) { p.camera.hostFrameCounting = true; } );
+	add( "redraw", runRepeat, "the lag stepped by a fixed alpha a host frame (per call)", []( Perturb& p ) { p.camera.perFrameAlpha = true; } );
+	add( "redraw", runRepeat, "the freeze held for round( 60 D ) host frames (per call)", []( Perturb& p ) { p.camera.freezeHostFrames = true; } );
 	add( "resize", runResize, "a new raster starts from cleared buffers", []( Perturb& p ) { p.plugin.resizeClearsState = true; } );
 	add( "resize", runResize, "a new raster re-primes the AGC", []( Perturb& p ) { p.plugin.resizeResetsLut = true; } );
 
@@ -1431,7 +1718,7 @@ int runBench()
 		int w, h;
 		const char* name;
 	};
-	const Size sizes[] = { { 1280, 720, "720p" }, { 1920, 1080, "1080p" } };
+	const Size sizes[] = { { 1280, 720, "720p" }, { 1920, 1080, "1080p" }, { 3840, 2160, "2160p" } };
 	struct Case
 	{
 		const char* what;
@@ -1439,6 +1726,10 @@ int runBench()
 	};
 	const Case cases[] = {
 		{ "defaults (9 Hz, Auto, Halo 1)", []( Rig& ) {} },
+		{ "60 Hz, Halo 0: no blur", []( Rig& r ) {
+			 r.Set( PT_FRAME_RATE, static_cast< int >( FrameRate::Hz60 ) );
+			 r.Set( PT_HALO, 0.0f );
+		 } },
 		{ "60 Hz: every pass every frame, Halo 3", []( Rig& r ) {
 			 r.Set( PT_FRAME_RATE, static_cast< int >( FrameRate::Hz60 ) );
 			 r.Set( PT_HALO, 1.0f );

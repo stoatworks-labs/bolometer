@@ -28,6 +28,7 @@
 #include "Bolometer.h"
 #include "Camera.h"
 #include "Controls.h"
+#include "Diag.h"
 #include "Model.h"
 #include "Palettes.h"
 #include "Shaders.h"
@@ -45,6 +46,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <initializer_list>
@@ -52,6 +54,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -67,6 +70,8 @@ using Bytes  = std::vector< unsigned char >;
 //---------------------------------------------------------------------------
 int g_failures = 0;
 int g_checks   = 0;
+/// --repeat N: every frame of --pipe, --film and --out drawn N times.
+int g_repeats = 1;
 
 std::string fmt( const char* format, ... )
 {
@@ -397,6 +402,9 @@ struct Rig
 	double fps = 60.0;
 	/// What SetTime is told for frame f: timeOffset + timeScale x f / fps.
 	double timeOffset = 0.0, timeScale = 1.0;
+	/// Draws of every frame at the same host time: Resolume draws each instant
+	/// two or more times (preview, output, thumbnails).
+	int repeats = 1;
 	std::function< void( int ) > beforeFrame;
 
 	ProcessOpenGLStruct process    = {};
@@ -491,16 +499,20 @@ struct Rig
 		{
 			if( beforeFrame )
 				beforeFrame( frame );
-			plugin.SetTime( timeOffset + timeScale * Seconds( frame ) );
+			const double t = timeOffset + timeScale * Seconds( frame );
 			++frame;
-			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-			glViewport( 0, 0, width, height );
-			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-			glClear( GL_COLOR_BUFFER_BIT );
-			if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+			for( int r = 0; r < std::max( 1, repeats ); ++r )
 			{
-				std::fprintf( stderr, "ProcessOpenGL failed\n" );
-				return false;
+				plugin.SetTime( t );
+				glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+				glViewport( 0, 0, width, height );
+				glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+				glClear( GL_COLOR_BUFFER_BIT );
+				if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+				{
+					std::fprintf( stderr, "ProcessOpenGL failed\n" );
+					return false;
+				}
 			}
 		}
 		return true;
@@ -716,7 +728,8 @@ bool bindScript( BolometerPlugin& plugin, std::istream& in, const std::string& p
 int runPipe( int width, int height, double fps, const std::string& scriptPath, int count, bool readStdin, const std::vector< std::string >& settings )
 {
 	Rig rig;
-	rig.fps = fps;
+	rig.fps     = fps;
+	rig.repeats = g_repeats;
 	if( !rig.Init( width, height ) )
 		return 1;
 	for( const std::string& setting : settings )
@@ -859,10 +872,11 @@ int main( int argc, char** argv )
 			             "  --list            every parameter and its default\n"
 			             "  --pipe            raw RGBA frames in on stdin, out on stdout\n"
 			             "  --film N          N frames, raw RGBA on stdout\n"
-			             "  --script PATH     cues for --pipe/--film: 'frame Name value'\n\n"
+			             "  --script PATH     cues for --pipe/--film: 'frame Name value'\n"
+			             "  --repeat N        (--pipe, --film, --out) draw every frame N times at the same host time, as Resolume does\n\n"
 			             "  --all             every check below, at 1280x720 and 320x180 (--size: that raster alone)\n"
 			             "  --negative        each check against the wrong models it must catch\n"
-			             "  --bench           ms a frame at 720p and 1080p\n"
+			             "  --bench           ms a frame at 720p, 1080p and 2160p\n"
 			             "  --offline         the checks and negative controls that need no GL context\n\n"
 			             "  checks, one flag each:" );
 			for( const CheckEntry& check : checks() )
@@ -894,6 +908,15 @@ int main( int argc, char** argv )
 		}
 		else if( argument == "--script" && hasNext )
 			scriptPath = argv[ ++i ];
+		else if( argument == "--repeat" && hasNext )
+		{
+			g_repeats = std::atoi( argv[ ++i ] );
+			if( g_repeats < 1 )
+			{
+				std::fprintf( stderr, "--repeat must be at least 1\n" );
+				return 2;
+			}
+		}
 		else if( argument == "--list" )
 			mode = "list";
 		else if( argument == "--size" && hasNext )
@@ -994,7 +1017,8 @@ int main( int argc, char** argv )
 	else
 	{
 		Rig rig;
-		rig.fps = fps;
+		rig.fps     = fps;
+		rig.repeats = g_repeats;
 		Floats clip;
 		if( !clipPath.empty() )
 		{

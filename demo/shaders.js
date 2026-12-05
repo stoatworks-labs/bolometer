@@ -34,12 +34,15 @@ void main()
 
 // kCommon, source/Shaders.cpp
 export const COMMON = `
-// The clip's temperature: Rec. 709 luma of the encoded values, times alpha
-// (a transparent pixel is a cold one), mapped onto low + span.
+// The clip's temperature: Rec. 709 luma of the encoded values times alpha (a
+// transparent pixel is a cold one), mapped onto low + span. The clip is
+// premultiplied, as an effect's input is in Resolume, so the luma of its
+// colour already carries the alpha; a pixel with no alpha is cold whatever
+// colour it holds.
 float sceneTemp( vec4 src, float low, float span, int model )
 {
 	float y = dot( src.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-	return low + span * ( model == 1 ? y : y * src.a );
+	return low + span * ( model == 1 || src.a > 0.0 ? y : 0.0 );
 }
 uint pcg( uint v )
 {
@@ -283,8 +286,7 @@ void main()
 	}
 	vec3 cam    = texelFetch( Shown, at, 0 ).rgb;
 	float alpha = src.a + ( 1.0 - src.a ) * MixAmount;
-	vec3 premul = src.rgb * src.a * ( 1.0 - MixAmount ) + cam * MixAmount;
-	vec3 rgb    = alpha > 0.0 ? premul / alpha : src.rgb;
+	vec3 rgb    = src.rgb * ( 1.0 - MixAmount ) + cam * MixAmount;
 	FragColor   = vec4( rgb, AlphaModel == 1 ? src.a : alpha );
 }
 `;

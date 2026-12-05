@@ -26,7 +26,7 @@ trap 'rm -rf "$WORK"' EXIT
 # The fields are split on '|', so neither a target nor a mutant may contain one
 # (conway's trap) -- which is also why no target here has a || in it.
 MUTANTS=(
-	"source/Shaders.cpp|	return low + span * ( model == 1 ? y : y * src.a );|	return low - span * ( model == 1 ? y : y * src.a );|--thermal|GLSL: the clip's temperature below the low end, + -> -"
+	"source/Shaders.cpp|	return low + span * ( model == 1 |	return low - span * ( model == 1 |--thermal|GLSL: the clip's temperature below the low end, + -> -"
 	"source/Camera.cpp|	w.prev    = std::exp( -( x - lastT ) / tau );|	w.prev    = std::exp( +( x - lastT ) / tau );|--thermal|C++: the lag's weight on the last state growing, - -> +"
 	"source/Shaders.cpp|	float T    = Weights.x * prev + Weights.y * S|	float T    = Weights.x * prev + Weights.x * S|--clock|GLSL: the readout weighs the clip by the last state's weight, y -> x"
 	"source/Camera.cpp|std::floor( ( t - epoch ) * rate + kInstantSlack )|std::floor( ( t - epoch ) * rate - kInstantSlack )|--clock|C++: an instant on a host frame counted after it, + -> -"
@@ -51,7 +51,7 @@ MUTANTS=(
 	"source/Palettes.cpp|static_cast< unsigned char >( 255 - i );|static_cast< unsigned char >( 254 - i );|--palette|C++: Black Hot one level off, 5 -> 4"
 	"source/Palettes.cpp|+ kIron[ i1 ][ c ] * f + 0.5 ) );|+ kIron[ i1 ][ c ] * f + 0.6 ) );|--palette|C++: Ironbow's interpolation rounded at 0.4, 5 -> 6"
 	"source/Shaders.cpp|float alpha = src.a + ( 1.0 - src.a ) * MixAmount;|float alpha = src.a - ( 1.0 - src.a ) * MixAmount;|--alpha|GLSL: the camera takes alpha away over a clear clip, + -> -"
-	"source/Shaders.cpp|src.rgb * src.a * ( 1.0 - MixAmount )|src.rgb * src.a * ( 2.0 - MixAmount )|--alpha|GLSL: the clip's share of the mix doubled, 1 -> 2"
+	"source/Shaders.cpp|src.rgb * ( 1.0 - MixAmount )|src.rgb * ( 2.0 - MixAmount )|--alpha|GLSL: the clip's share of the mix doubled, 1 -> 2"
 	"source/Shaders.cpp|vec2 p   = gl_FragCoord.xy * vec2( SrcSize )|vec2 p   = gl_FragCoord.yy * vec2( SrcSize )|--resize|GLSL: the resample reads x from y, x -> y"
 )
 

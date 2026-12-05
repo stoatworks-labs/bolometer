@@ -1,5 +1,7 @@
 #include "Bolometer.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 #include "Model.h"
@@ -44,6 +46,18 @@ static_assert( PT_COUNT - PT_ABOUT_TEXT == stoatworks::about::kParamCount, "the 
 static_assert( kPrograms == 9, "Bolometer.h sizes programs[] by hand" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	bolometer::diag::init();
+	bolometer::diag::info( message );
+}
+} // namespace
+
 BolometerPlugin::BolometerPlugin()
 {
 	SetMinInputs( 1 );
@@ -82,6 +96,10 @@ BolometerPlugin::BolometerPlugin()
 	}
 	for( FFUInt32 i = PT_ABOUT_TEXT; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
@@ -100,6 +118,10 @@ GLint BolometerPlugin::where( const FFGLShader& shader, const char* name )
 //---------------------------------------------------------------------------
 FFResult BolometerPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//The host's state, put back however this returns: the compile, the
+	//palette's upload (an unpack alignment of 1, a texture bound) and the
+	//failure path's DeInitGL all touch it.
+	ScopedGLState restore;
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -121,8 +143,6 @@ FFResult BolometerPlugin::InitGL( const FFGLViewportStruct* vp )
 		return FF_FAIL;
 	}
 
-	SavedGLState saved;
-	saved.Capture();
 	//A core profile draws nothing without a vertex array bound; every pass
 	//makes its vertices from gl_VertexID.
 	glGenVertexArrays( 1, &vao );
@@ -139,7 +159,6 @@ FFResult BolometerPlugin::InitGL( const FFGLViewportStruct* vp )
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 	glBindTexture( GL_TEXTURE_2D, 0 );
-	saved.Restore();
 
 	camera.Reprime();
 	bufferWidth = bufferHeight = 0;
@@ -484,6 +503,7 @@ FFResult BolometerPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 //---------------------------------------------------------------------------
 FFResult BolometerPlugin::DeInitGL()
 {
+	ScopedGLState restore;
 	uniformCache.clear();
 	for( FFGLShader& p : programs )
 		p.FreeGLResources();

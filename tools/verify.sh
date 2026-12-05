@@ -222,13 +222,16 @@ rm -f "$raw" "$cues" "$out"
 step "Alpha on Resolume's clips"
 #---------------------------------------------------------------------------
 # The two demo clips that carry alpha, 30 frames each at 320x180 through
-# --pipe: at Mix 1 the camera's picture is opaque (alpha 255 everywhere), at
-# Mix 0.5 alpha is a + ( 1 - a ) / 2 of the clip's own, within a code.
+# --pipe, premultiplied as Resolume hands an effect its clip: at Mix 1 the
+# camera's picture is opaque (alpha 255 everywhere), at Mix 0.5 alpha is
+# a + ( 1 - a ) / 2 of the clip's own, within a code, and the output is
+# premultiplied too: no channel above its alpha by more than a code (a
+# straight-alpha output puts the camera's full colour over half alpha).
 CLIPS="${ALPHA_CLIPS:-/Applications/Resolume Arena/media/Shop74}"
 for clip in "BattleWeapon_Tank_09.mov" "Ethnik2.mov"; do
 	[[ -f "$CLIPS/$clip" ]] || fail "no $CLIPS/$clip -- the alpha check needs Resolume's demo clips (ALPHA_CLIPS=folder)"
 	src=$( mktemp ); half=$( mktemp ); full=$( mktemp )
-	ffmpeg -nostdin -v error -i "$CLIPS/$clip" -frames:v 30 -vf scale=320:180 -f rawvideo -pix_fmt rgba - > "$src" || fail "ffmpeg could not decode $clip"
+	ffmpeg -nostdin -v error -i "$CLIPS/$clip" -frames:v 30 -vf scale=320:180,premultiply=inplace=1 -f rawvideo -pix_fmt rgba - > "$src" || fail "ffmpeg could not decode $clip"
 	"$BMTEST" --pipe --size 320x180 --fps 30 --set "Mix=0.5" < "$src" > "$half" 2>/dev/null || fail "--pipe on $clip"
 	"$BMTEST" --pipe --size 320x180 --fps 30 < "$src" > "$full" 2>/dev/null || fail "--pipe on $clip"
 	python3 -I - "$src" "$half" "$full" "$clip" <<'PY' || fail "the output alpha on $clip"
@@ -240,12 +243,31 @@ worst = max(abs(y - (127.5 + x / 2.0)) for x, y in zip(a, h))
 clear = sum(1 for x in a if x == 0) / len(a)
 partial = sum(1 for x in a if 0 < x < 255) / len(a)
 opaque = min(f)
+over = max(max(half[i:i + 3]) - half[i + 3] for i in range(0, len(half), 4))
 print(f"   {sys.argv[4]}: {100 * clear:.1f}% of the clip transparent, {100 * partial:.1f}% partial; at Mix 1 alpha >= {opaque}; "
-      f"at Mix 0.5 within {worst:.1f} codes of a + (1 - a) / 2")
-sys.exit(0 if opaque == 255 and worst <= 1.0 and clear > 0.1 and partial > 0.0 else 1)
+      f"at Mix 0.5 within {worst:.1f} codes of a + (1 - a) / 2, colour at most {over} codes over alpha (premultiplied: <= 1)")
+sys.exit(0 if opaque == 255 and worst <= 1.0 and over <= 1 and clear > 0.1 and partial > 0.0 else 1)
 PY
 	rm -f "$src" "$half" "$full"
 done
+
+#---------------------------------------------------------------------------
+step "Repeat draws"
+#---------------------------------------------------------------------------
+# Resolume draws each instant two or more times (preview, output,
+# thumbnails) at the same host time. --film drawn once and with every frame
+# drawn three times must be the same bytes: 10 s at 64x36, the shutter every
+# 5 s, a press at frame 100, drift and narcissus up, 9 Hz then 30 Hz.
+once=$( mktemp ); thrice=$( mktemp ); cues=$( mktemp )
+printf '100 Shutter 1\n101 Shutter 0\n300 Frame Rate 30 Hz\n' > "$cues"
+for n in 1 3; do
+	target=$once; [[ $n == 3 ]] && target=$thrice
+	"$BMTEST" --film 600 --size 64x36 --repeat $n --script "$cues" --set "Shutter Interval=0" --set "Drift=1" --set "Narcissus=0.5" \
+		> "$target" 2>/dev/null || fail "--film with --repeat $n"
+done
+cmp -s "$once" "$thrice" || fail "every frame drawn three times differs from it drawn once"
+echo "ok   600 frames drawn once and three times at the same host time: identical bytes ($( wc -c < "$once" | tr -d ' ' ) each)"
+rm -f "$once" "$thrice" "$cues"
 
 #---------------------------------------------------------------------------
 step "Negative controls"
@@ -269,6 +291,22 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"

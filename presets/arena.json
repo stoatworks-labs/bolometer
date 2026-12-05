@@ -1,0 +1,102 @@
+{
+  "SW Bolometer": {
+    "kind": "effect",
+    "uid": "BO01",
+    "keep": [
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Export Ironbow",
+        "params": {
+          "Frame Rate": "9 Hz",
+          "Shutter Interval": 0.4376,
+          "Drift": 0.1,
+          "Narcissus": 0.05,
+          "Span": "Auto",
+          "Plateau": 0.6602,
+          "Level": 0.5,
+          "Width": 0.9555,
+          "Palette": "Ironbow",
+          "Halo": 0.3333
+        }
+      },
+      {
+        "name": "Boson White Hot",
+        "params": {
+          "Frame Rate": "60 Hz",
+          "Shutter Interval": 0.6069,
+          "Drift": 0.05,
+          "Narcissus": 0.05,
+          "Span": "Auto",
+          "Plateau": 0.769,
+          "Level": 0.5,
+          "Width": 0.9555,
+          "Palette": "White Hot",
+          "Halo": 0.3333
+        }
+      },
+      {
+        "name": "Black Hot Patrol",
+        "params": {
+          "Frame Rate": "30 Hz",
+          "Shutter Interval": 0.4376,
+          "Drift": 0.1,
+          "Narcissus": 0.05,
+          "Span": "Auto",
+          "Plateau": 0.6602,
+          "Level": 0.5,
+          "Width": 0.9555,
+          "Palette": "Black Hot",
+          "Halo": 0.6667
+        }
+      },
+      {
+        "name": "Tired Core",
+        "params": {
+          "Frame Rate": "9 Hz",
+          "Shutter Interval": 1.0,
+          "Drift": 1.0,
+          "Narcissus": 0.5,
+          "Span": "Auto",
+          "Plateau": 0.5398,
+          "Level": 0.5,
+          "Width": 0.9555,
+          "Palette": "Ironbow",
+          "Halo": 0.3333
+        }
+      },
+      {
+        "name": "Lab Rainbow (Manual)",
+        "params": {
+          "Frame Rate": "30 Hz",
+          "Shutter Interval": 0.7762,
+          "Drift": 0.0,
+          "Narcissus": 0.0,
+          "Span": "Manual",
+          "Plateau": 0.6602,
+          "Level": 0.4,
+          "Width": 0.8,
+          "Palette": "Rainbow",
+          "Halo": 0.0
+        }
+      },
+      {
+        "name": "Hard Halo",
+        "params": {
+          "Frame Rate": "9 Hz",
+          "Shutter Interval": 0.1693,
+          "Drift": 0.5,
+          "Narcissus": 0.25,
+          "Span": "Auto",
+          "Plateau": 1.0,
+          "Level": 0.5,
+          "Width": 0.9555,
+          "Palette": "White Hot",
+          "Halo": 1.0
+        }
+      }
+    ]
+  }
+}

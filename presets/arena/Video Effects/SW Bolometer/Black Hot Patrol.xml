@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Black Hot Patrol" uniqueId="BO01" className="SW Bolometer">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Bolometer" type="DryWetEffect" uniqueTypeId="BO01" uniqueId="6440013807384" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Bolometer" type="FFGLEffect" uniqueTypeId="BO01" uniqueId="3178226807398" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Frame Rate" T="FLOAT" default="0" value="1" storeChoices="0"/>
+        <ParamRange name="Shutter Interval" T="DOUBLE" default="0.4376181364059448" value="0.4376">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Drift" T="DOUBLE" default="0.10000000149011612" value="0.1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Narcissus" T="DOUBLE" default="0.05000000074505806" value="0.05">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Span" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Plateau" T="DOUBLE" default="0.6602060198783875" value="0.6602">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Level" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Width" T="DOUBLE" default="0.9554699063301086" value="0.9555">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Palette" T="FLOAT" default="2" value="1" storeChoices="0"/>
+        <ParamRange name="Halo" T="DOUBLE" default="0.3333333432674408" value="0.6667">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="BO01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>
