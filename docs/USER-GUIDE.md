@@ -33,17 +33,20 @@ picture](hero.png)
 Resolume: the harness's test card, 29 seconds in, a second before the first shutter. The fine
 vertical stripes are 29 seconds of drift; the next shutter wipes them.*
 
-> **Before you rely on this:** this is **v0.1.0**, the first release, and early days. The
+> **Before you rely on this:** this is **v0.1.1**, and it's still early days. The
 > camera is measured, not just asserted. An offline harness drives the plugin's own code on an
 > Apple Silicon Mac's GPU, at two sizes, and again on Apple's software renderer. Each pixel's
 > lag follows the textbook equation to **1.5e-12 K**, and the lag read back out of the picture
 > is **12.00000 ms** at 24, 30, 60 and 144 fps. Over ten minutes at nine host frame rates and
 > three sensor rates, **1,954,476** host frames read out exactly the sensor instants that
-> integer arithmetic gives, with **none** disagreeing. Thirty-seven deliberately wrong versions
+> integer arithmetic gives, with **none** disagreeing. Forty deliberately wrong versions
 > of the plugin and twenty-seven one-character sabotages of its code are all caught, and every
-> control changes the picture. In Resolume Arena it has loaded on a Mac (7.29.0) and on
+> control changes the picture. In Resolume Arena, v0.1.0 has loaded on a Mac (7.29.0) and on
 > Windows (7.27.1, software rendering), with every control as declared, and every control a
-> still picture can show changed Arena's picture. But that was over a still test card: it
+> still picture can show changed Arena's picture. On the Mac, Resolume has only driven v0.1.1
+> through Arena's REST API: it loads in Arena 7.29, and its six presets are listed, each
+> recalls exactly, and each was drawn there as a still on a test picture, never watched
+> moving. v0.1.1 on Windows: WINDOWS_PENDING. All of that was over a still test card: it
 > hasn't been through a show, and
 > **it has never been compared with a real thermal camera.** How brightness becomes
 > temperature, how fast the drift grows and how big the narcissus spot is are **chosen**, not
@@ -144,6 +147,17 @@ transparent backgrounds) stayed at 0 to 4. One more clip, IntoTheGlow_02, flashe
 change in brightness, and pressing Shutter repeatedly makes the picture flash *less*, because
 it keeps holding it.
 
+**The plugin draws no flash of its own.** The calibration's freeze holds the last frame and the
+automatic gain is damped, so the only sudden change it makes by itself is the end of a
+calibration, once every Shutter Interval plus 0.88 s. What flashes is the clip: its flicker,
+re-ranged by the gain as above. A strobing clip passes through, sampled at the readout rate, so
+at 9 Hz it shows at most 4.5 flashes a second (at 30 and 60 Hz, more).
+
+**The presets** in Resolume's menu (below) follow the same rules. None flashes on its own; the
+calibration ends come about once every 11 s in Hard Halo, every 30 s or more in the others,
+and never in Tired Core, whose shutter is off. Every preset runs at 9 Hz, the slowest and
+safest frame rate; 30 and 60 Hz are left for you to choose. **Lab Rainbow (Manual)** is on Span Manual, so its palette doesn't re-range.
+
 What keeps it within the guidance:
 
 - **Stay at 9 Hz.** The gain is damped per sensor frame, so at 9 Hz it takes about 0.7 s to
@@ -201,6 +215,10 @@ at the top.
 
 Temperature comes from the clip's brightness and transparency: 15 °C for black (or
 transparent), 40 °C for white. So the window that spans everything is Level 27.5 °C, Width 25 K.
+A pixel with no alpha is cold whatever colour it holds, and from v0.1.1 a keyed clip's soft
+edges read at their true temperature: grey 0.8 at half alpha reads 25 °C, where v0.1.0 read
+20 °C, because Resolume's clips come premultiplied and v0.1.0 took the alpha off twice.
+Opaque pixels read as before.
 
 ## The Look group
 
@@ -211,7 +229,9 @@ transparent), 40 °C for white. So the window that spans everything is Level 27.
   rings every hot edge with a dark halo and every cold edge with a light one. 0 turns it off.
 - **Mix**: from the clip (0) to the camera (1). At 1 the camera's picture is opaque, as a
   camera's is, even where the clip was transparent (a transparent pixel reads as cold). At 0
-  the clip passes through untouched.
+  the clip passes through untouched. From v0.1.1 the mix is premultiplied in and out, as
+  Resolume passes pictures between effects, so with Mix below 1 over a transparent clip
+  Bolometer no longer brightens or adds colour where the clip is clear.
 
 ---
 
@@ -228,6 +248,43 @@ transparent), 40 °C for white. So the window that spans everything is Level 27.
 - **An old, tired core.** Drift up to 0.5 K a minute and Shutter Interval at 120 s: the
   stripes build until the shutter wipes them.
 - **Fade the camera in.** Mix from 0 to 1 over a phrase.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Bolometer. Bolometer has no Preset control of its own, so all six are
+Arena-only. Each sets **Frame Rate**, **Shutter Interval**, **Drift**, **Narcissus**,
+**Span**, **Plateau**, **Level**, **Width**, **Palette** and **Halo**:
+
+- **Export Ironbow**: the defaults. 9 Hz, a shutter every 30 s, Drift 0.1 K a minute,
+  Narcissus 0.1 K, Span Auto with a 2% Plateau, Ironbow, Halo 1. Pick it to get back to the
+  out-of-the-box look.
+- **Crisp White Hot**: a core with a wider plateau, in grey. 9 Hz, a shutter every 60 s,
+  Drift 0.05 K a minute, Narcissus 0.1 K, a 7% Plateau, White Hot, Halo 1.
+- **Black Hot Patrol**: Black Hot, hot things dark, with Halo 2 for heavier rings.
+  Otherwise the defaults.
+- **Tired Core**: an old camera left running. Shutter Off, Drift at its full 1 K a minute,
+  Narcissus 1 K and a 0.5% Plateau, at 9 Hz in Ironbow. Stripes and the dark centre build and
+  nothing wipes them, until you press **Shutter**.
+- **Lab Rainbow (Manual)**: a fixed window. Span Manual, Level 25 °C, Width about 13 K,
+  Rainbow, a shutter every 120 s, and no drift, narcissus or halo. A clean,
+  measured-looking picture whose colours don't re-range.
+- **Hard Halo**: 9 Hz, a shutter every 10 s, Drift 0.5 K a minute, Narcissus 0.5 K, Plateau 1
+  (plain histogram equalisation), White Hot and Halo 3, the strongest rings the plugin makes.
+
+Level and Width only act with Span Manual, so in the five Auto presets they're carried but
+change nothing; Plateau only acts with Span Auto, so in Lab Rainbow it's the same. The exact
+values are in `presets/arena.json` in the source.
+
+There's nothing to install. The first time Arena or Avenue loads Bolometer, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Bolometer/` (Avenue's own folders in
+Avenue) before Resolume reads that folder, so they're there on the first launch. They leave
+**Mix** and Arena's own Opacity alone, and **Shutter** is a button, so no preset presses it.
+Bolometer only replaces a preset it wrote and you haven't changed: edit one and yours stays,
+delete one and it stays gone. Delete the whole folder to get them all back. Set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
 
 ---
 
@@ -248,13 +305,18 @@ readout stops and the last frame is held; when it opens, the drift starts again 
 
 ## Performance
 
-On the Mac it was measured on (Apple Silicon, shared with other work), from the plugin's call
-to the GPU finishing, at the defaults: about **0.27 ms** a frame at 720p and **0.48 ms** at
-1080p (2.9% of a 60 fps frame). Most frames only show the held picture (0.08 and 0.23 ms of
-GPU time); the one in six or seven that reads out a sensor instant runs every pass (1.09 and
-1.91 ms). At 60 Hz with Halo 3, every pass every frame: **1.30 ms** at 720p and **2.18 ms**
-at 1080p. 4K wasn't measured, another GPU will differ, and nothing has been timed inside
-Resolume.
+On the Mac it was measured on (an M4 Max, shared with other work, for v0.1.1), from the
+plugin's call to the GPU finishing, at the defaults: about **0.32 ms** a frame at 720p,
+**0.49 ms** at 1080p and **1.47 ms** at 2160p. Most frames only show the held picture (0.09,
+0.24 and 0.97 ms of GPU time); the one in six or seven that reads out a sensor instant runs
+every pass (1.29, 1.97 and 9.09 ms). At 60 Hz with Halo 3, every pass every frame: **1.33 ms**
+at 720p, **2.16 ms** at 1080p and **9.56 ms** at 2160p.
+
+**The halo is the cost at 4K.** Its blur takes about 6.8 ms of GPU time on every readout frame
+at 2160p, whatever the Halo amount above 0: at 60 Hz with Halo 0 a frame is 2.78 ms there.
+If a 4K show is tight, **Halo 0** saves it, or stay at 9 Hz, where only one frame in six or
+seven pays it. It isn't fixed in v0.1.1. Another GPU will differ, and nothing has been timed
+inside Resolume.
 
 ---
 
@@ -277,7 +339,10 @@ Resolume.
   transparent pixel reads as cold. Lower Mix to bring the clip's transparency back.
 - **The colours of my clip don't matter.** Only brightness counts: red and blue of the same
   brightness are the same temperature.
-- **Level and Width do nothing.** They act in Span Manual only.
+- **Level and Width do nothing.** They act in Span Manual only. **Plateau** is the other way
+  round: it acts in Span Auto only.
+- **A preset didn't change Mix, or the layer's opacity.** On purpose: the presets leave Mix and
+  Arena's own Opacity alone. Nor can a preset press **Shutter**, which is a button.
 
 ---
 
@@ -304,8 +369,10 @@ Resolume.
 - **Left out:** frame-to-frame noise (a camera's NETD), the optics' blur, the sensor's low
   resolution (the picture keeps your clip's), dead pixels, the radiance curve, and the rest of
   a real camera's gain processing. The shutter's click is sound and isn't there.
-- **Tried in Resolume on a test card only.** It loads and renders in Resolume Arena 7.29.0 on
-  a Mac and 7.27.1 on Windows (software rendering, no GPU), but it hasn't been through a show,
+- **Tried in Resolume on a test card only.** v0.1.0 loads and renders in Resolume Arena 7.29.0
+  on a Mac and 7.27.1 on Windows (software rendering, no GPU); v0.1.1 has loaded in Arena 7.29
+  on the Mac, where its six presets were recalled and drawn as stills (v0.1.1 on Windows:
+  WINDOWS_PENDING). It hasn't been through a show,
   with real footage, or timed inside Resolume. Frame Rate and the shutter only show on a
   moving picture, so the automated check in Arena couldn't judge them; the offline harness
   checks both.

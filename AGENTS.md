@@ -7,6 +7,13 @@ the composite or the resize. `CLAUDE.md` has the commands; the spec is
 As-built section: where the build departed from the first draft, the spec was changed, and
 [Where the build departed from the spec](#where-the-build-departed-from-the-spec) says how).
 
+Public at github.com/stoatworks-labs/bolometer, released at **v0.1.0** on 2026-11-18.
+**v0.1.1** reads a premultiplied clip as premultiplied (keyed edges at their true temperature,
+the composite premultiplied in and out), puts the host's GL state back at load and unload as
+well as per frame, makes the log folder without a shell, and adds six Arena-native presets
+([Arena-native presets](#arena-native-presets-v011)). On macOS Resolume has only driven v0.1.1
+through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+
 ## The idea
 
 **Every pixel is a tiny thermal mass with a 12 ms time constant. It is read out at the
@@ -50,11 +57,15 @@ mechanism, each from a datasheet's words (the spec quotes them).
 - **The narcissus and the drift are added to the readout**, in host pixels: the spot is centred
   on the frame, R = 0.15 H and b = 0.1 H; the drift's pattern is √½ (column variate + pixel
   variate), PCG-hashed with a seed that changes at each FFC's end.
-- **The composite assumes straight alpha**: alpha = a + (1 − a) Mix, colour =
-  (clip × a × (1 − Mix) + camera × Mix) / alpha. At Mix 1 the camera's picture is opaque, as a
+- **The composite is premultiplied in and out** (from v0.1.1; v0.1.0 assumed straight alpha):
+  alpha = a + (1 − a) Mix, colour = clip × (1 − Mix) + camera × Mix, the clip's colour as
+  Resolume hands it, already premultiplied. At Mix 1 the camera's picture is opaque, as a
   camera's is; a transparent pixel of the clip is a cold one (15 °C). Mix 0 is a branch that
-  hands the clip through. Looked at on two of Resolume's clips with real alpha
-  (BattleWeapon_Tank_09 and Ethnik2), checked in verify.sh.
+  hands the clip through. The temperature is the premultiplied colour's luma, which already
+  carries the alpha (v0.1.0 multiplied by alpha again, so grey 0.8 at alpha 0.5 read 20 °C, not
+  25 °C); a pixel with alpha 0 is cold whatever colour it holds. Looked at on two of
+  Resolume's clips with real alpha (BattleWeapon_Tank_09 and Ethnik2), decoded premultiplied
+  and checked in verify.sh.
 - **Resize** resamples the thermal state and the shown frame bilinearly by hand (an explicit
   shader, not the driver's filtering) and never clears them. The histogram grid and the LUT
   do not depend on the raster and carry over untouched, as do the clock, the FFC schedule and
@@ -112,7 +123,48 @@ These are looks, not measurements.
 - **The FFGL SDK warns** (FFGLUtilities.cpp, an implicit int → float); verify.sh ignores
   warnings under external/ffgl only.
 
+### Found for v0.1.1
+
+Each was a real defect except the last, and each has a check that fails on v0.1.0's code.
+
+- **Resolume hands an effect its clip premultiplied**, and v0.1.0 read it as straight: the
+  temperature took the alpha twice (a half-transparent edge a quarter as warm), and the
+  composite divided by alpha, so with Mix below 1 the output was straight alpha in a
+  premultiplied pipeline, up to 127 codes of colour over its alpha on BattleWeapon_Tank_09.
+  `--thermal` now feeds grey 0.8 at alpha 0.5 as 0.4 (v0.1.0: 20.00000 °C), `--alpha` checks a
+  premultiplied ramp, and verify.sh decodes the real clips with `premultiply=inplace=1` and
+  fails on any channel more than a code over its alpha.
+- **`SavedGLState` missed half of what the passes touch.** The program, the read framebuffer,
+  the renderbuffer and the textures on units 0–3 came back as the SDK's helpers leave them (0),
+  not the host's, and InitGL (the palette upload at an unpack alignment of 1) and DeInitGL were
+  not guarded at all. `ScopedGLState` (`GLState.h`) now saves and restores program, draw and
+  read framebuffers, renderbuffer, textures on units 0–3, active unit and pack/unpack alignment
+  as well, in InitGL, ProcessOpenGL and DeInitGL. `--glstate` runs three frames, DeInitGL,
+  InitGL and a frame more under a dirtied host, and names what didn't come back.
+- **Diag made its folder with `std::system( "mkdir -p '...'" )`**: a quote in the path ended
+  the shell's quoting, so no folder and no log. It is mkdir(2), one component at a time, now.
+  The constructor never calls `diag::init` for its own sake, but inside Resolume the first
+  instance installs the presets and `presetLog` opens the log for that line: don't write that
+  the constructor touches no disk. `--diag` times the process's first constructor (38.7 µs,
+  1 ms budget) and makes the log through a path with a quote and a space.
+- **Repeat draws were already safe** (all time comes from the host's clock, nothing counts
+  calls), but nothing proved it. `--redraw` draws every frame three times at one SetTime and
+  compares with once; three negative controls count per call and are caught.
+- **Harness traps.** `--diag` must be the first thing in its process to construct the plugin
+  and open the log, so it runs in a process of its own (verify.sh and `--all` arrange it).
+  An option must not share a name with a check flag: `--repeat N` is the option, so the check
+  is `--redraw`. A `tools/mutate.sh` target cannot contain `|` (the fields are split on it), so
+  mutants 1 and 26 target shorter strings now.
+
 ## Verified, and assumed
+
+Verified for v0.1.1, by `OXBOW=... tools/verify.sh` on 5 December 2026 (M4 Max), all green:
+the 16 checks at both rasters and on the software renderer, `--offline`, the pipe, the output
+alpha on the two clips (colour at most 0 codes over alpha), repeat draws (600 frames once and
+three times, identical bytes), 40 negative controls, 27 mutants, the sweep (0 dead), oxbow, the
+"Arena presets" step and the bench (now 720p, 1080p and 2160p, and a Halo 0 row). Arena 7.29
+on this Mac has loaded v0.1.1 over its REST API, listed and recalled every preset exactly and
+drawn each as a still on a test picture (a contact sheet); no more than that.
 
 Verified, by `OXBOW=... tools/verify.sh` on 16 November 2026 (numbers in README's Status):
 every claim in the table there, the picture checks at 1280×720 and 320×180 on this Mac's GPU
@@ -133,7 +185,8 @@ REST, one layer on top of the open show with a still of the card, snapshot diffs
 control, drift growing on Arena's clock and a REST Shutter press wiping it.
 
 Not done: a show, real footage or a GPU on Windows in Resolume; comparing with a real thermal
-camera; presets, an OpenFX port. The user guide is `docs/USER-GUIDE.md`. Windows is built by
+camera; an OpenFX port; watching any preset move. v0.1.1 on Windows: WINDOWS_PENDING. The
+user guide is `docs/USER-GUIDE.md`. Windows is built by
 CI, and `tools/wincheck.ps1` loads the DLL as a host does.
 
 ## Would this hold on another rasteriser, at another raster?
@@ -162,6 +215,9 @@ One line per check.
 - `--resize`: yes at its three rasters; the held frame is compared bit for bit, which a
   bilinear resample of an RGBA8 buffer at another driver might not keep.
 - `--glstate`: state the plugin puts back, on any driver that reports it.
+- `--diag`: no GL in the claim; a wall-clock time against a 1 ms budget a shell's fork and exec
+  exceeds, and a folder on disk.
+- `--redraw`: yes; byte equality of one driver against itself.
 
 ## Tolerances and where they come from
 
@@ -180,6 +236,9 @@ One line per check.
 | palette | exact | 8-bit tables |
 | alpha | 1e-5; Mix 0 bit-exact; on Resolume's clips 1 code | float32; a copy; 127.5 + a/2 is a half code |
 | resize | 1e-4 K; 0 values; 1e-6 on the transfer | float32; a copy; float32 |
+| diag | 1 ms for the first constructor | a shell's fork and exec is milliseconds; the parameter table µs |
+| redraw | 0 frames different | the same draw at the same host time |
+| glstate | 0 items changed | API state, compared item by item |
 
 ## The negative controls and mutants
 
@@ -220,12 +279,16 @@ One line per check.
 | drift | the age never capped | 2 |
 | palette | an index off by one | 2 |
 | palette | the table reversed | 2 |
+| redraw | a sensor frame every round(60/f) host frames, a frame counted per call | 2 (at 320×180) |
+| redraw | the lag stepped by a fixed alpha a host frame, per call | 2 (at 320×180) |
+| redraw | the freeze held for round(60 D) host frames, per call | 2 (at 320×180) |
 | alpha | the clip's alpha handed through | 2 |
 | alpha | a transparent pixel keeps its colour's temperature | 2 |
 | resize | a new raster starts from cleared buffers | 1 |
 | resize | a new raster re-primes the AGC | 1 |
 
-`--glstate` has no negative control.
+The three `--redraw` rows are v0.1.1's: 40 in all. `--glstate` and `--diag` have no negative
+control; v0.1.0's code fails both (README's Status says what it left changed).
 
 `tools/mutate.sh`, 27 one-character mutants, each built arm64 and run at 320×180 under a 300 s
 alarm, all caught, by the check named:
@@ -275,9 +338,9 @@ The spec was written first and has been changed to match each of these:
 
 - **Defaults:** Plateau 2%, not Boson's 7%; Palette Ironbow; Drift 0.1 K a minute; Narcissus
   0.1 K; Halo 1 (the spec left the last four to the demo clips).
-- **The composite's colour** is (clip × a × (1 − Mix) + camera × Mix) / alpha, the straight-alpha
-  form of the same mix, not mix(clip, camera, Mix): over a transparent pixel the clip's colour
-  is not there to mix.
+- **The composite's colour** is clip × (1 − Mix) + camera × Mix on premultiplied colour (from
+  v0.1.1; v0.1.0 used the straight-alpha form, (clip × a × (1 − Mix) + camera × Mix) / alpha),
+  with alpha = a + (1 − a) Mix: over a transparent pixel the clip contributes nothing to mix.
 - **A Frame Rate change** starts its grid at the last host frame, not the frame that sees the
   change.
 - **The checks as built:** `--camera` (RK4) and `--instants` (integers) are the offline checks;
@@ -286,7 +349,7 @@ The spec was written first and has been changed to match each of these:
   damping, not projection at 10⁻⁵ or the contrast jump; `--halo` reads an edge's net overshoot,
   one-sided sum and first moment, not a disc's second moment; `--narcissus` compares the whole
   profile with a chord-by-chord sum; `--drift` adds the cap and a new pattern after an FFC;
-  the negative controls are the 37 above (the FFC's wrong length is 1 s, the halo's wrong width
+  the negative controls are the 40 above (the FFC's wrong length is 1 s, the halo's wrong width
   1.5×).
 - **The pictures at 4.99e8 ms** are bit-identical on this GPU (measured); the check allows a code
   for the software renderer, where 2 of 12 cases differ by one.
@@ -320,8 +383,13 @@ on every push to main.
   on a clock that ran backwards, as the plugin does. Paused, nothing is read out, so every
   control but Mix shows on Play or Step.
 - **Shutter** (FF_TYPE_EVENT) is a kit toggle the page releases after one frame.
-- **Alpha:** the kit's clips are premultiplied and the plugin's composite assumes straight
-  alpha; only the Shape on transparency clip has any. Said on the page.
+- **Alpha:** the kit's clips are premultiplied, and from v0.1.1 so is the plugin's input and
+  output, so the page shows what Resolume would; only the Shape on transparency clip has any.
+  Said on the page.
+- **v0.1.1:** `demo/shaders.js` regenerated; the PORTED_FROM hashes updated for the
+  constructor (the host-only preset install: nothing for `port.js`) and InitGL (GL state only).
+  The crosscheck below is v0.1.0's and was **not re-run** (it needs Chrome by hand); its Mix 0.5
+  row will change with the premultiplied composite.
 - **Crosscheck** (`demo/tools/crosscheck/crosscheck.py`, by hand: needs Chrome and a GPU), M4
   Max, macOS 26.4.1, Chrome 157 (ANGLE on Metal) against bmtest's GL 4.1, 18 November 2026,
   320×180 unless named, every frame of each run compared:
@@ -352,6 +420,51 @@ on every push to main.
   40 s through the FFC at 30 s, written lossless and run through xenon's `flashcheck.py`): 0
   transitions over the whole frame, 2 (one flash) in the worst window in 40 s. 60 Hz the same;
   Rainbow 0; every preset over 12 s, 0.
+
+## Arena-native presets (v0.1.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`): Export Ironbow (the
+defaults), Crisp White Hot (shutter 60 s, Drift 0.05, 7% plateau, White Hot),
+Black Hot Patrol (Black Hot, Halo 2), Tired Core (shutter Off, Drift 1 K/min, Narcissus
+1 K, plateau 0.5%), Lab Rainbow (Manual) (Manual at 25 °C, about 13 K wide, Rainbow,
+shutter 120 s, no drift, narcissus or halo) and Hard Halo (9 Hz, shutter 10 s, Drift 0.5,
+Narcissus 0.5 K, Plateau 1, White Hot, Halo 3). Every one sets Frame Rate, Shutter Interval,
+Drift, Narcissus, Span, Plateau, Level, Width, Palette and Halo; Level and Width only act in
+Manual, Plateau only in Auto. Ledger keyed `BO01`
+(`arena_presets_embed(bolometer_core … BO01)`).
+
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is
+  written by hand.** Values are the host's 0..1 (`Controls.cpp` maps them: Shutter Interval and
+  Plateau and Width are geometric, so 0.4376 is 30 s and 0.6602 is 2%). Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake` compiles that in, so commit
+  both: the build needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's
+  `build . --check` and fails if the XML is stale; it is skipped loudly when the kit is missing
+  (`ARENA_PRESETS_KIT` overrides the path).
+- **Choices are written by option NAME** ("9 Hz", "Manual", "Ironbow"), looked up in
+  `presets/arena-schema.json`'s stored values, never by position.
+- **`keep` (no preset touches them):** Mix and Arena's Opacity. **Shutter** is an event (a
+  button): a preset can't press it. The About block is text and buttons: never carried.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads the control list
+  into `presets/arena-schema.json` (redo it when a control changes); `check` and `shots` need
+  Arena restarted on the new build, because it reads the preset folder once, at startup.
+- **The install:** the constructor calls `installBundled` once per process, only inside Arena
+  or Avenue, with `presetLog`, which opens the log itself (mkdir(2)) so the line isn't lost
+  before InitGL. It replaces only a preset it wrote and the user hasn't edited, and never
+  deletes one, so a renamed or dropped preset stays on users' disks: keep the names stable.
+  `STOATWORKS_ARENA_PRESETS=off` stops it. `source/ArenaPresets.{h,cpp}` and
+  `cmake/ArenaPresets.cmake` are vendored by the kit's `sync.sh`: fix the master, never here.
+- Names are file names: Arena drops commas from a listed name, and the kit's `build` refuses
+  one.
+- **Flashing.** The plugin draws none of its own: the calibration freeze holds the last frame
+  and the AGC is damped. The only sudden events are calibration ends, one per Shutter Interval
+  + 0.88 s (Hard Halo ≈ 0.09 Hz; Tired Core none). A strobing clip passes through, sampled at
+  the readout rate (at most 4.5 flashes a second at 9 Hz). Every preset runs at 9 Hz:
+  30 and 60 Hz went over the line in the guide's flash table on the two dark flickering clips
+  (the gain re-ranges fast enough to follow the flicker), so no preset picks them.
+- In Arena 7.29 on macOS all six were listed, recalled exactly and drawn as stills, never
+  watched moving.
 
 ## Open questions
 

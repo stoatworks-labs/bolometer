@@ -22,7 +22,8 @@ the composite or the resize.
 - Fast dev build: add `-DCMAKE_OSX_ARCHITECTURES=arm64`
 - Build: `cmake --build build -j8`
 - Install to Resolume: `cmake --install build` (into Arena's Extra Effects).
-  Never from a shared session on this Mac: nothing here has been loaded into Arena.
+  Never from a shared session on this Mac. Arena 7.29 here has loaded v0.1.1 over its REST
+  API (the presets listed, recalled and drawn as stills); nothing more.
 - Render offline: `./build/bmtest --out /tmp/b.png` (the defaults over the harness's card,
   360 frames at 60 fps); the summary line gives the sensor frames read out and the FFCs
 - A clip of your own: `--clip clip.rgba` (raw RGBA at `--size`, top row first)
@@ -32,6 +33,10 @@ the composite or the resize.
 - Press something later: `./build/bmtest --out /tmp/b.png --at 100 "Shutter=1"`
 - Film: `./build/bmtest --film 600 --size 1280x720 --script cues | ffmpeg -f rawvideo -pix_fmt rgba -s 1280x720 -r 60 -i - out.mp4`
 - A clip through it: `ffmpeg -nostdin -i in.mov -vf scale=W:H -f rawvideo -pix_fmt rgba - | ./build/bmtest --pipe --fps 30 --size WxH | ffmpeg -f rawvideo -pix_fmt rgba -s WxH -r 30 -i - out.mp4`
+  (the plugin takes its clip premultiplied, as Resolume hands it: add `,premultiply=inplace=1`
+  to the filter for a clip with alpha, as verify.sh does)
+- `--repeat N` (on `--pipe`, `--film`, `--out`): every frame drawn N times at one SetTime, as
+  Resolume draws an instant for preview, output and thumbnails
 
 ## Verify
 - Everything: `OXBOW=/path/to/oxbow tools/verify.sh` (GLSL reserved words, `glslc`, the
@@ -39,9 +44,13 @@ the composite or the resize.
   `oxbow probe` and `selftest` (required: no oxbow is a failure, exit 1); every check at
   1280x720 and 320x180; every check again on Apple's software renderer at 320x180;
   `--offline`; `--pipe`; the output alpha on Resolume's two clips with alpha (required;
-  `ALPHA_CLIPS=folder` overrides `/Applications/Resolume Arena/media/Shop74`); the negative
-  controls; 27 mutants; the sweep; the bench). `KEEP_BUILD=1` reuses `build-verify/`.
-- Every check at once: `./build/bmtest --all`. One at a time (`--size WxH`: that raster alone):
+  `ALPHA_CLIPS=folder` overrides `/Applications/Resolume Arena/media/Shop74`; decoded
+  premultiplied, and no channel may sit more than a code over its alpha); "Repeat draws" (600
+  frames of `--film` at 64x36 once and with `--repeat 3`, `cmp` identical); the negative
+  controls; 27 mutants; the sweep; "Arena presets"; the bench). `KEEP_BUILD=1` reuses
+  `build-verify/`.
+- Every check at once: `./build/bmtest --all` (16 checks). One at a time (`--size WxH`: that
+  raster alone):
   - **No GL**: `--camera` (the camera's weights against RK4 of the lag, through an FFC, at
     24/60/144 fps; the readouts at their instants), `--instants` (10 minutes at nine host rates
     and three sensor rates, from 0 and from 4.99e8 ms: every readout and FFC against integer
@@ -55,16 +64,48 @@ the composite or the resize.
     overshoot sums against the kernel's), `--narcissus` (the profile against a chord sum),
     `--drift` (linear in age, half in the columns, reset with a new pattern, capped),
     `--palette`, `--alpha`.
+  - **The host's habits** (v0.1.1): `--diag` (the process's first constructor under 1 ms and
+    no disk; InitGL makes the log folder through a path with a quote in it). **It must run in a
+    process of its own**, before anything else constructs the plugin or opens the log; verify.sh
+    and `--all` arrange that. `--redraw` (every frame drawn three times at one SetTime = drawn
+    once, byte for byte, host seconds and ms at 4.99e8).
   - **The rest**: `--resize` (mid-run: the state, the held frame and the AGC carry over),
-    `--glstate`.
-- The checks can fail: `./build/bmtest --negative` (37 wrong models), `tools/mutate.sh`
-  (27 mutants, arm64, 320x180, perl alarm at 300 s; `ONLY=n` runs one, `DRY=1` only checks
-  every target is there once).
+    `--glstate` (three frames, DeInitGL, InitGL and a frame more under a dirtied host: viewport,
+    blend, clear colour, VAO, array buffer, renderbuffer, program, draw/read framebuffers,
+    textures on units 0-3, active unit, pack/unpack alignment, all put back).
+  - An option must not share a name with a check flag (hence `--repeat` the option and
+    `--redraw` the check).
+- The checks can fail: `./build/bmtest --negative` (40 wrong models; three on `--redraw`),
+  `tools/mutate.sh` (27 mutants, arm64, 320x180, perl alarm at 300 s; `ONLY=n` runs one,
+  `DRY=1` only checks every target is there once). A mutate.sh target or mutant cannot
+  contain `|`: the fields are split on it.
 - No dead controls: `python3 tools/sweep.py` (`--bare` drops the per-control contexts: 3
   dead by design, AGENTS.md says which).
-- Render cost: `./build/bmtest --bench` (720p and 1080p; GPU time and the whole frame).
+- Render cost: `./build/bmtest --bench` (720p, 1080p and 2160p; the defaults, 60 Hz with
+  Halo 0 and 60 Hz with Halo 3; GPU time and the whole frame). Known, not fixed: the halo's
+  blur is about 6.8 ms of GPU per readout frame at 2160p on the M4 Max (9.08 ms with, 2.30
+  without).
 - `BMTEST_RENDERER=software` runs any of it on Apple's software renderer.
 - Shared Mac: arm64 builds while iterating, no 4K loops, never kill a process you didn't start.
+
+## Arena presets
+- SW Bolometer (`presets/arena/Video Effects/SW Bolometer/`) has six, all Arena-only (there is
+  no Preset control): Export Ironbow, Crisp White Hot, Black Hot Patrol, Tired Core, Lab
+  Rainbow (Manual), Hard Halo. Ledger `BO01` (`arena_presets_embed(bolometer_core … BO01)`).
+- **`presets/arena.json` is hand-written**, values in the host's 0..1. Edit it, then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  for `presets/arena/**.xml`, compiled in by `cmake/ArenaPresets.cmake`. Commit both: the
+  build only embeds the XML. Choices are by option NAME, looked up in
+  `presets/arena-schema.json`. verify.sh's "Arena presets" step runs `build . --check`
+  (`ARENA_PRESETS_KIT` overrides the kit's path; skipped loudly without it).
+- `keep`: Mix, Opacity. Shutter is an event, so no preset can press it. The About block is
+  never carried.
+- `presets/arena-schema.json` is `arena_presets.py harvest <worktree>` against a running
+  Arena; redo it when a control changes. `check` and `shots` need Arena restarted on the new
+  build.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's
+  `sync.sh`; edit the master. The constructor calls `installBundled`, which writes only inside
+  Arena/Avenue, once per process, and never deletes: keep preset names stable once shipped.
 
 ## Notes
 - **All time is on the CPU in double** (`Camera`): the sensor instants k/f from an epoch, the
@@ -76,6 +117,12 @@ the composite or the resize.
   36,864 samples at every raster.
 - All host parameters are 0..1 and mapped in `Controls.cpp`; options hold the element index;
   Shutter acts on the rising edge.
+- **The clip is premultiplied** (Resolume's convention), and so is the output: the
+  temperature is the premultiplied colour's luma (alpha 0 is 15 °C whatever its colour), the
+  composite is colour = clip × (1 − Mix) + camera × Mix, alpha = a + (1 − a) Mix.
+- `ScopedGLState` (`GLState.h`) wraps InitGL, ProcessOpenGL and DeInitGL: program, draw/read
+  framebuffers, renderbuffer, textures on units 0-3, active unit, pixel alignment, viewport,
+  blend, clear colour, VAO and array buffer all go back as the host left them.
 - GLSL reserved words (`patch sample input output filter common active half layout flat
   packed`, `noise1`–`noise4`) must not be identifiers; `verify.sh` greps for them.
 - Override `SetTextParameter` to return `FF_SUCCESS` for the About block, or no host can
@@ -119,4 +166,7 @@ the composite or the resize.
     ~/Library/Logs/bolometer/bolometer.YYYY-MM-DD.log
     %LOCALAPPDATA%\bolometer\logs\bolometer.YYYY-MM-DD.log
 
-`BOLOMETER_LOG_DIR` overrides the folder.
+`BOLOMETER_LOG_DIR` overrides the folder. The folder is made with mkdir(2), one component at a
+time, never a shell (a quote in the path broke v0.1.0's `mkdir -p`). InitGL opens the log;
+inside Resolume the first constructor's preset install can open it first (`presetLog`), so
+the constructor is not disk-free there.
