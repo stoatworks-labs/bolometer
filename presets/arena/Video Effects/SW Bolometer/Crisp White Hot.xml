@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<Preset name="Boson White Hot" uniqueId="BO01" className="SW Bolometer">
+<Preset name="Crisp White Hot" uniqueId="BO01" className="SW Bolometer">
   <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
-  <RenderPass name="SW Bolometer" type="DryWetEffect" uniqueTypeId="BO01" uniqueId="9418025310583" baseType="DryWetEffect">
+  <RenderPass name="SW Bolometer" type="DryWetEffect" uniqueTypeId="BO01" uniqueId="4601211685680" baseType="DryWetEffect">
     <Params name="Params">
     </Params>
-    <RenderPass name="SW Bolometer" type="FFGLEffect" uniqueTypeId="BO01" uniqueId="3901315459612" baseType="Effect" dwType="Effect">
+    <RenderPass name="SW Bolometer" type="FFGLEffect" uniqueTypeId="BO01" uniqueId="7045486196392" baseType="Effect" dwType="Effect">
       <Params name="Params">
-        <ParamChoice name="Frame Rate" T="FLOAT" default="0" value="2" storeChoices="0"/>
+        <ParamChoice name="Frame Rate" T="FLOAT" default="0" value="0" storeChoices="0"/>
         <ParamRange name="Shutter Interval" T="DOUBLE" default="0.4376181364059448" value="0.6069">
           <PhaseSourceStatic name="PhaseSourceStatic"/>
         </ParamRange>

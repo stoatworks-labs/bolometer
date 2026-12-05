@@ -23,9 +23,9 @@
         }
       },
       {
-        "name": "Boson White Hot",
+        "name": "Crisp White Hot",
         "params": {
-          "Frame Rate": "60 Hz",
+          "Frame Rate": "9 Hz",
           "Shutter Interval": 0.6069,
           "Drift": 0.05,
           "Narcissus": 0.05,
@@ -40,7 +40,7 @@
       {
         "name": "Black Hot Patrol",
         "params": {
-          "Frame Rate": "30 Hz",
+          "Frame Rate": "9 Hz",
           "Shutter Interval": 0.4376,
           "Drift": 0.1,
           "Narcissus": 0.05,
@@ -70,7 +70,7 @@
       {
         "name": "Lab Rainbow (Manual)",
         "params": {
-          "Frame Rate": "30 Hz",
+          "Frame Rate": "9 Hz",
           "Shutter Interval": 0.7762,
           "Drift": 0.0,
           "Narcissus": 0.0,
