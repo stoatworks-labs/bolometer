@@ -46,7 +46,7 @@ vertical stripes are 29 seconds of drift; the next shutter wipes them.*
 > still picture can show changed Arena's picture. On the Mac, Resolume has only driven v0.1.1
 > through Arena's REST API: it loads in Arena 7.29, and its six presets are listed, each
 > recalls exactly, and each was drawn there as a still on a test picture, never watched
-> moving. v0.1.1 on Windows: WINDOWS_PENDING. All of that was over a still test card: it
+> moving. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (2 skipped). All of that was over a still test card: it
 > hasn't been through a show, and
 > **it has never been compared with a real thermal camera.** How brightness becomes
 > temperature, how fast the drift grows and how big the narcissus spot is are **chosen**, not
@@ -372,7 +372,7 @@ inside Resolume.
 - **Tried in Resolume on a test card only.** v0.1.0 loads and renders in Resolume Arena 7.29.0
   on a Mac and 7.27.1 on Windows (software rendering, no GPU); v0.1.1 has loaded in Arena 7.29
   on the Mac, where its six presets were recalled and drawn as stills (v0.1.1 on Windows:
-  WINDOWS_PENDING). It hasn't been through a show,
+  Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (2 skipped)). It hasn't been through a show,
   with real footage, or timed inside Resolume. Frame Rate and the shutter only show on a
   moving picture, so the automated check in Arena couldn't judge them; the offline harness
   checks both.

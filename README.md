@@ -7,7 +7,7 @@
 > v0.1.1 loads in Arena 7.29 too, and its six presets are listed, recalled exactly and drawn
 > there as stills on a test picture, never watched moving. On **Windows** v0.1.0's release
 > build loads, registers and renders in Arena 7.27.1 on software rendering, all 10 valued
-> controls live; v0.1.1 on Windows: WINDOWS_PENDING. Everything else is established by an offline
+> controls live; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (2 skipped). Everything else is established by an offline
 > harness, `bmtest`, that drives
 > the real plugin class through the same `ProcessOpenGL` a host calls, in a headless GL
 > context on a synthetic clock. It runs on this Mac's GPU at two rasters, and again on Apple's
@@ -185,7 +185,7 @@ a real thermal camera.
   values `presets/arena.json` asks for, read back through the API. Each was drawn there as a
   still on a test picture; none was watched moving, so the fixes above are proven by the
   harness, not in Resolume.
-- **Windows, v0.1.1**: WINDOWS_PENDING.
+- **Windows, v0.1.1**: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (2 skipped).
 
 The two runs below are v0.1.0's.
 

@@ -12,7 +12,7 @@ Public at github.com/stoatworks-labs/bolometer, released at **v0.1.0** on 2026-1
 the composite premultiplied in and out), puts the host's GL state back at load and unload as
 well as per frame, makes the log folder without a shell, and adds six Arena-native presets
 ([Arena-native presets](#arena-native-presets-v011)). On macOS Resolume has only driven v0.1.1
-through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+through its REST API (the presets); v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (2 skipped).
 
 ## The idea
 
@@ -185,7 +185,7 @@ REST, one layer on top of the open show with a still of the card, snapshot diffs
 control, drift growing on Arena's clock and a REST Shutter press wiping it.
 
 Not done: a show, real footage or a GPU on Windows in Resolume; comparing with a real thermal
-camera; an OpenFX port; watching any preset move. v0.1.1 on Windows: WINDOWS_PENDING. The
+camera; an OpenFX port; watching any preset move. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (2 skipped). The
 user guide is `docs/USER-GUIDE.md`. Windows is built by
 CI, and `tools/wincheck.ps1` loads the DLL as a host does.
 
